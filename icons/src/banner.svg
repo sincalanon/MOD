@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A45"/><stop offset="0.55" stop-color="#E2367A"/><stop offset="1" stop-color="#6D3BEF"/></linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#14111F"/><stop offset="1" stop-color="#1E1630"/></linearGradient>
+  </defs>
+  <rect width="1280" height="400" rx="36" fill="url(#page)"/>
+  <g transform="translate(110 72) scale(0.25)">
+    <rect x="32" y="32" width="960" height="960" rx="232" fill="url(#bg)"/>
+    <path d="M262 742 V318 L512 584 L762 318 V742" fill="none" stroke="#FFFFFF" stroke-width="124" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="512" cy="760" r="62" fill="#FFD166"/>
+  </g>
+  <text x="420" y="210" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="140" font-weight="800" fill="#FFFFFF" letter-spacing="6">MOD</text>
+  <text x="424" y="275" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="38" fill="#C9C2E0">Local AI workbench · Models On Device</text>
+  <rect x="424" y="300" width="300" height="6" rx="3" fill="url(#bg)"/>
+</svg>

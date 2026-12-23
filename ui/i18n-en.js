@@ -1,0 +1,25 @@
+// MOD 英文界面词典：key 为界面里的简体中文原文（整段匹配）。没有收录的文字保持中文。
+window.MOD = window.MOD || {};
+window.MOD.EN = {
+  "概览": "Overview", "模型": "Models", "运行": "Runtime", "对话": "Chat", "知识库": "Knowledge", "扩展": "Extensions", "定时": "Schedule", "画图": "Images", "视频": "Video", "转换": "Convert", "远程": "Remote", "监测": "Monitor", "设置": "Settings", "工作区": "Workspace",
+  "本地优先": "Local first", "聊天内容留在此设备": "Chats stay on this device", "本地 AI 工作台": "Local AI workbench",
+  "＋ 新对话": "+ New chat", "清空当前对话": "Clear chat", "发送 ↑": "Send ↑", "⌁ 附件": "⌁ Files", "▧ 图片": "▧ Image", "⇩ 导出": "⇩ Export", "⚒ 工具": "⚒ Tools", "▤ 知识库": "▤ Knowledge", "⚙ 对话设置": "⚙ Chat settings",
+  "让模型自己查知识库": "Let the model search knowledge bases", "联网搜索 / 读网页": "Web search / fetch", "技能（Skills）": "Skills", "MCP 服务的工具": "MCP tools", "操作电脑（需要能看图的模型）": "Computer use (vision model required)", "操作电脑时不逐步确认": "Don't confirm each computer action",
+  "本地模型（llama.cpp）": "Local model (llama.cpp)", "思考过程": "Reasoning", "你": "You", "本地模型": "Local model",
+  "复制": "Copy", "编辑": "Edit", "删除": "Delete", "重新生成": "Regenerate", "调整回答": "Refine", "重试": "Retry", "下载": "Download", "运行预览": "Preview", "保存": "Save", "取消": "Cancel", "允许": "Allow", "拒绝": "Deny", "测试": "Test", "选择": "Choose", "清除": "Clear", "改名": "Rename", "移除": "Remove", "查看": "View", "启用": "Enable", "停用": "Disable", "打开": "Open",
+  "＋ 新建知识库": "+ New knowledge base", "我的知识库": "My knowledge bases", "检索方式": "Retrieval", "检索测试": "Search test", "检索": "Search", "嵌入方式": "Embedding", "保存设置": "Save settings",
+  "仅关键词（无需模型）": "Keywords only (no model)", "本机嵌入模型（llama.cpp，推荐 Qwen3-Embedding-0.6B）": "Local embedding model (llama.cpp, Qwen3-Embedding-0.6B recommended)", "第三方 API 的嵌入接口": "Third-party API embeddings",
+  "启动嵌入服务": "Start embedding server", "停止": "Stop", "＋ 文件": "+ Files", "＋ 文件夹": "+ Folder", "重新导入": "Re-import",
+  "扩展：MCP 服务与技能": "Extensions: MCP servers & skills", "MCP 服务": "MCP servers", "技能 Skills": "Skills", "技能": "Skills", "＋ 本地程序": "+ Local command", "＋ 远程地址": "+ Remote URL", "重新连接": "Reconnect", "保存并连接": "Save & connect",
+  "从文件夹导入": "Import folder", "从 zip 导入": "Import zip", "打开技能文件夹": "Open skills folder", "从 GitHub 导入": "Import from GitHub", "已连接": "Connected", "未连接": "Disconnected", "已停用": "Disabled",
+  "模型转换与量化 · 精选模型": "Convert & quantize · Curated models", "精选模型": "Curated models", "GGUF 量化": "GGUF quantization", "HF → GGUF 转换": "HF → GGUF conversion", "开始量化": "Quantize", "开始转换": "Convert", "任务输出": "Output", "取消任务": "Cancel job", "查看文件并下载": "Files & download", "模型主页 ↗": "Model page ↗",
+  "全部": "All", "适合本机": "Fits this PC", "看图": "Vision", "编程": "Coding", "推理": "Reasoning", "嵌入（知识库）": "Embedding (RAG)", "量化类型": "Quant type", "输出精度": "Output precision",
+  "远程访问": "Remote access", "网页聊天与 API 网关": "Web chat & API gateway", "开启远程访问": "Enable remote access", "访问令牌": "Access token", "换一个": "Regenerate", "Telegram 手机遥控 Agent": "Telegram remote control", "开始遥控": "Start", "停止遥控": "Stop", "发测试消息": "Send test", "获取我的 Chat ID": "Detect my chat ID", "运行中": "Running", "未开启": "Off",
+  "所有网络（局域网可访问）": "All interfaces (LAN)", "仅本机（配合内网穿透 / 反向代理）": "Localhost only (behind a tunnel / proxy)",
+  "模型来源：第三方 API": "Model source: third-party APIs", "＋ 添加": "+ Add", "外部画图后端": "External image backends", "外观与系统": "Appearance & system", "对话备份": "Chat backups", "立即备份": "Back up now", "导出全部对话（JSON）": "Export all chats (JSON)", "从备份恢复": "Restore backup",
+  "界面缩放": "UI zoom", "配色": "Palette", "全屏（F11）": "Fullscreen (F11)", "关于 MOD": "About MOD", "开机自动启动（启动后最小化到托盘）": "Start with the system (minimized to tray)", "关闭窗口时最小化到托盘（定时任务、远程访问继续运行）": "Close to tray (schedules and remote access keep running)",
+  "导入工作流（.json）": "Import workflow (.json)", "测试并获取模型": "Test & list models", "生成方式": "Backend", "本机 stable-diffusion.cpp": "Local stable-diffusion.cpp", "参考图（图生图 / 改图）": "Reference images (img2img / edit)", "首帧图（图生视频）": "First frame (image-to-video)", "尾帧图（可选）": "Last frame (optional)", "音频 / 歌曲（对口型）": "Audio / song (lip-sync)", "帧数": "Frames", "随机种子": "Seed", "重绘强度": "Strength", "起始图（图生图）": "Init image (img2img)", "＋ 改图参考图": "+ Edit reference",
+  "生成图片": "Generate image", "生成视频": "Generate video", "取消生成": "Cancel", "角色": "Role", "场景模板": "Templates", "自定义角色": "Custom roles", "添加角色": "Add role",
+  "默认助手": "Default assistant", "简洁回答": "Concise", "耐心老师": "Patient teacher", "英语陪练": "English tutor", "中英互译": "Translator", "文字润色": "Editor", "公文写手": "Formal writer", "营销文案": "Copywriter", "故事创作": "Storyteller", "编程助手": "Coding assistant", "代码审查": "Code reviewer", "SQL 专家": "SQL expert", "数据分析": "Data analyst", "产品经理": "Product manager", "会议纪要": "Meeting notes", "法律常识": "Legal basics", "健康科普": "Health info", "家常菜谱": "Home cooking", "旅行规划": "Travel planner", "苏格拉底": "Socratic tutor",
+  "检测硬件": "Detect hardware", "准备推理引擎": "Prepare engine", "准备模型": "Prepare models", "本地引擎": "Local engines", "运行管理": "Runtime", "启动模型": "Start model", "停止模型": "Stop model", "模型未启动": "Model stopped",
+};
