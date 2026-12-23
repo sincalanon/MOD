@@ -12,7 +12,7 @@ mod engine_manager;
 mod media_backend;
 #[path = "../schedule_backend.rs"]
 mod schedule_backend;
-#[path = "desktop_ext.rs"]
+#[path = "../desktop/ext.rs"]
 mod ext;
 
 use mod_core::run_config::{
