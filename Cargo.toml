@@ -5,6 +5,7 @@ edition = "2021"
 description = "MOD: local LLM, image/video generation and agent desktop with verified official engine installers"
 license = "MIT"
 default-run = "MOD"
+autobins = false
 
 [lib]
 name = "mod_core"

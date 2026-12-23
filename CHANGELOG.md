@@ -1,5 +1,37 @@
 # 更新记录
 
+## v1.0.0（MOD 首个正式版）
+
+项目更名为 **MOD**（应用标识 `com.mod.app`，桌面程序 `MOD` / `MOD.exe`，命令行 `mod-cli`），全新的 Logo 与安装器图片。按新应用安装，不读取 loCMD / LocM 旧版数据。
+
+### 新增
+
+- **模型来源**：除本机 llama-server 外，可接入任意 OpenAI 兼容的第三方 API（DeepSeek、通义、OpenAI 等），流式输出、可取消。
+- **知识库（RAG）**：TXT / MD / 代码 / CSV / JSON / HTML / DOCX / PPTX / XLSX / PDF 导入，BM25（中文二元组）+ 可选嵌入向量混合检索，对话中可作为工具调用。
+- **MCP 客户端**：stdio、Streamable HTTP、旧版 HTTP+SSE，配置兼容 `mcpServers` 格式。
+- **技能（SKILL.md）**：从文件夹、zip 或 GitHub 链接导入，Agent 按需读取。
+- **操作电脑**：截屏 + 鼠标键盘操作（Windows GDI/SendInput，Linux X11 xdotool）。
+- **聊天渲染**：Markdown、代码高亮、KaTeX 公式（离线）、思考过程折叠、图片发给视觉模型（mmproj）、导出对话、简繁转换（opencc-js）。
+- **预设**：对话角色与 Agent 场景模板（原创内容）。
+- **画图 / 视频**：图生图、参考图、图生视频（首帧 / 尾帧）、帧数与种子；ComfyUI「API 格式」工作流（画图、视频、对口型）与 SD WebUI（A1111 / Forge）对接。
+- **转换与量化**：`llama-quantize` 量化 GGUF；调用 llama.cpp 官方脚本把 HF safetensors 转为 GGUF（需要 Python）。
+- **精选模型目录**：按本机内存推荐常用开源模型。
+- **远程访问网关**：带令牌认证的 OpenAI 兼容 API 与手机网页聊天。
+- **Telegram 遥控**、开机自启、系统托盘、NVIDIA 显卡实时状态、对话自动备份。
+- 英文界面词典扩充（仍为部分覆盖）。
+
+### 构建与发布
+
+- GitHub Actions 在 Windows / Linux 上测试并打包：NSIS 安装版、免安装 `MOD.exe`、`.deb`、`.AppImage`。
+
+### 已知限制
+
+- Telegram `/agent` 的执行结果暂不回传；Windows 操作电脑与 GPU 引擎未在真实硬件验证；对口型仅通过 ComfyUI；HF → GGUF 需要 Python；英文界面部分覆盖；未包含 Strata / Magnitude 引擎。
+
+---
+
+以下为改名前（loCMD / LocM）的历史记录。
+
 v0.3.0 起项目更名为 **loCMD**（原名 LocM）。
 
 ## v0.3.0 更新（对照 LocModel 3.8.5 的功能补齐与修复）
