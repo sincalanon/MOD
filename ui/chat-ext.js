@@ -228,7 +228,7 @@
   function roleOptions() {
     const groups = {};
     roles().forEach((r) => { (groups[r.group || "自定义"] ||= []).push(r); });
-    return Object.entries(groups).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((r) => `<option value="${esc(r.id)}">${esc(r.icon || "")} ${esc(r.name)}</option>`).join("")}</optgroup>`).join("");
+    return Object.entries(groups).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((r) => `<option value="${esc(r.id)}">${esc(r.icon || "")} ${esc(r.name)}</option>`).join("")}</optgroup>`).join("") + `<option value="__manage">管理自定义角色…</option>`;
   }
 
   function renderToolbar() {
@@ -258,8 +258,14 @@
       </div></details>
       <button class="chat-tool-button${S.tools.computer ? " on" : ""}" type="button" data-act="computer" title="让能看图的模型操作这台电脑（每一步默认需要你确认）">${ic('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>')}操作电脑</button>
       <select class="mod-select" id="mod-role" title="角色（系统提示词）">${roleOptions()}</select>
-      <button class="chat-tool-button" type="button" data-act="roles" title="管理自定义角色">${ic('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>')}角色</button>
-      <button class="chat-tool-button" type="button" data-act="export" title="导出当前对话为 Markdown">${ic('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>')}导出</button>`;
+`;
+    // 导出放到顶部操作栏（和“清空当前对话”一起），让输入框工具保持一行
+    const actions = document.querySelector("#page-chat .chat-toolbar-actions");
+    if (actions && !document.getElementById("mod-export-chat")) {
+      const exp = document.createElement("button"); exp.id = "mod-export-chat"; exp.className = "text-button"; exp.type = "button"; exp.title = "导出当前对话为 Markdown"; exp.textContent = "导出";
+      exp.addEventListener("click", () => exportChat());
+      actions.insertBefore(exp, document.getElementById("clear-chat"));
+    }
     box.querySelector("#mod-role").value = roleOf(S.role).id;
     renderKbPop();
     // 顶部模型来源
@@ -311,6 +317,7 @@
     if (t.matches?.("[data-tool]")) { S.tools[t.dataset.tool] = t.checked; store.set("chatTools", S.tools); if (t.dataset.tool === "computer" && t.checked) toast("操作电脑：模型会看到屏幕截图并控制鼠标键盘；每一步默认需要你确认"); renderToolbar(); }
     if (t.matches?.("[data-computer-auto]")) S.computerAuto = t.checked;
     if (t.matches?.("[data-kb]")) { if (t.checked) S.kbUse.add(t.dataset.kb); else S.kbUse.delete(t.dataset.kb); store.set("kbUse", [...S.kbUse]); renderToolbar(); }
+    if (t.id === "mod-role" && t.value === "__manage") { t.value = roleOf(S.role).id; manageRoles(); return; }
     if (t.id === "mod-role") { S.role = t.value; store.set("chatRole", S.role); toast(`角色：${roleOf(S.role).name}`); }
   });
 

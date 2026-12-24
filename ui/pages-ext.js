@@ -191,14 +191,15 @@
 
   // ================================================================ Agent 页：角色 / 技能 / 模板
   async function agentBar() {
-    const host = document.querySelector("#page-agent .agent-workbench");
+    const footer = document.querySelector("#page-agent .agent-compose-footer");
+    const host = footer || document.querySelector("#page-agent .agent-workbench");
     if (!host || document.getElementById("mod-agent-bar")) return;
     const bar = document.createElement("div"); bar.id = "mod-agent-bar"; bar.className = "mod-agent-bar";
     const roles = window.ModPresets?.ROLES || [];
-    bar.innerHTML = `<label>角色 <select id="mod-agent-role">${roles.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("")}</select></label>
+    bar.innerHTML = `<label>${footer ? "" : "角色 "}<select title="角色" id="mod-agent-role">${roles.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("")}</select></label>
       <details class="mod-pop"><summary class="chat-tool-button" id="mod-agent-skills-btn">技能</summary><div class="mod-pop-panel" id="mod-agent-skills"></div></details>
       <details class="mod-pop"><summary class="chat-tool-button">场景模板</summary><div class="mod-pop-panel">${(window.ModPresets?.AGENT_TEMPLATES || []).map((t) => `<button class="mod-tpl" type="button" data-tpl="${esc(t.id)}">${esc(t.icon)} ${esc(t.name)}</button>`).join("")}</div></details>`;
-    host.prepend(bar);
+    if (footer) footer.insertBefore(bar, footer.querySelector(".agent-safety-copy") || footer.querySelector(".agent-send")); else host.prepend(bar);
     $("#mod-agent-role").value = MOD.agentExtra.role;
     $("#mod-agent-role").onchange = (e) => { MOD.agentExtra.role = e.target.value; store.set("agentRole", e.target.value); };
     bar.addEventListener("click", (e) => {

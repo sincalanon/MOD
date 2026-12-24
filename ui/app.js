@@ -56,6 +56,28 @@
     toastTimer: null,
   };
   const metricBuffer = [];
+  // 按 Q4_K_M（约 0.62 GB / 10 亿参数，外加约 1.5 GB 上下文与运行开销）粗略估算本机能跑多大的模型。
+  // 只用于概览页的一句话说明；真正的推荐仍以模型页逐个文件的检测为准。
+  const MODEL_SIZES_B = [0.5, 1.5, 3, 4, 7, 8, 12, 14, 20, 27, 32, 70];
+  const fmtGb = (gb) => `${gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10} GB`;
+  function modelCapability(vramBytes, availableRamBytes) {
+    const GB = 1024 ** 3;
+    const vram = Math.max(0, Number(vramBytes) || 0) / GB;
+    const ram = Math.max(0, Number(availableRamBytes) || 0) / GB;
+    if (!(vram > 0 || ram > 0)) return null;
+    const fit = (gb) => MODEL_SIZES_B.filter((size) => size * 0.62 + 1.5 <= gb).pop() || 0;
+    const fast = fit(vram);
+    const usable = fit(vram + ram * 0.8);
+    const mem = `${vram ? `${fmtGb(vram)} 显存 + ` : ""}${fmtGb(ram)} 可用内存`;
+    if (!usable) return { headline: "这台电脑内存偏小，建议使用第三方 API", copy: `${mem}；本地模型可能无法加载，可在设置里添加 DeepSeek / 通义 / ModelScope 等 API。` };
+    const top = fast || usable;
+    const high = MODEL_SIZES_B.filter((size) => size <= Math.min(usable, top * 1.6)).pop();
+    const low = MODEL_SIZES_B.filter((size) => size <= top / 2).pop() || MODEL_SIZES_B[0];
+    const range = low === high ? `${high}B` : `${low}B–${high}B`;
+    return fast
+      ? { headline: `这台电脑可以流畅运行 ${fast}B 模型`, copy: `${mem}，推荐 ${range} 的模型（按 Q4 量化估算）。` }
+      : { headline: `这台电脑可以用 CPU 运行 ${usable}B 模型`, copy: `${mem}，推荐 ${range} 的模型；没有独立显卡时速度较慢（按 Q4 量化估算）。` };
+  }
   const fmtBytes = (bytes) => {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
     const units = ["B", "KB", "MB", "GB", "TB"];
@@ -458,12 +480,15 @@
         ? `显存总量未知 · 已用 ${fmtBytes(gpuMemoryUsedBytes)}`
         : "显存总量 / 已用未知";
     $("#gpu-memory").textContent = gpuMemoryDetail;
-    $("#overview-headline").textContent = hw?.gpuName
-      ? `识别到图形设备：${hw.gpuName}`
-      : "图形设备信息未检测到";
-    $("#overview-copy").textContent = hw
-      ? `处理器：${hw.cpuName || "未知"}；${totalBytes > 0 ? `系统内存 ${fmtBytes(totalBytes)}，当前可用 ${fmtBytes(availableBytes)}` : "系统内存数据未知"}。本版本不预设生成速度，也未提供 GPU 加速选择。`
-      : "硬件检测失败；未取得的配置不会用示例数值代替。";
+    const capability = hw ? modelCapability(gpuMemoryBytes, availableBytes) : null;
+    $("#overview-headline").textContent = capability
+      ? capability.headline
+      : hw?.gpuName ? `识别到图形设备：${hw.gpuName}` : "图形设备信息未检测到";
+    $("#overview-copy").textContent = capability
+      ? capability.copy
+      : hw
+        ? `处理器：${hw.cpuName || "未知"}；${totalBytes > 0 ? `系统内存 ${fmtBytes(totalBytes)}，当前可用 ${fmtBytes(availableBytes)}` : "系统内存数据未知"}。`
+        : "硬件检测失败；未取得的配置不会用示例数值代替。";
     $("#overview-memory-usage").textContent = totalBytes > 0
       ? `${fmtBytes(availableBytes)} 可用 / ${fmtBytes(totalBytes)} 总计`
       : "可用量 / 总量未知";
@@ -1244,7 +1269,11 @@
     };
     const installed = new Set((state.models || []).map((model) => model.name.toLowerCase()));
     let list = state.catalog.filter((m) => !m.tags.includes("embedding"));
-    if (category === "fit") list = list.filter((m) => tierOf(m)[0] !== "no").sort((a, b) => b.paramsB - a.paramsB).slice(0, 8);
+    if (category === "fit") {
+      // 先“流畅”，再“可用”，最后“较慢”；同一档里参数大的在前（和 LocModel 一样优先展示跑得动的）
+      const rank = { fast: 0, ok: 1, slow: 2 };
+      list = list.filter((m) => tierOf(m)[0] !== "no").sort((a, b) => rank[tierOf(a)[0]] - rank[tierOf(b)[0]] || b.paramsB - a.paramsB).slice(0, 8);
+    }
     else if (category === "chat") list = list.filter((m) => m.tags.includes("chat"));
     else if (category === "code") list = list.filter((m) => m.tags.includes("code") || m.tags.includes("agent"));
     else if (category === "vision") list = list.filter((m) => m.vision);
@@ -1972,7 +2001,7 @@
       pin.title = item.pinned ? "取消置顶" : "置顶对话"; pin.setAttribute("aria-pressed", String(Boolean(item.pinned)));
       pin.addEventListener("click", () => { item.pinned = !item.pinned; saveSessions(); renderChat(); });
       const rename = document.createElement("button");
-      rename.type = "button"; rename.className = "session-action"; rename.textContent = "···"; rename.title = "重命名对话";
+      rename.type = "button"; rename.className = "session-action"; rename.textContent = "⋯"; rename.title = "重命名对话";
       rename.addEventListener("click", () => {
         const updated = window.prompt("对话名称", item.title || "新对话");
         if (updated === null || !updated.trim()) return;
@@ -2288,7 +2317,7 @@
   async function loadSettings() {
     try {
       state.settings = await invoke("app_settings");
-      $("#settings-model-dir").value = state.settings.modelDirectory;
+      $("#settings-model-dir").value = state.settings.modelDirectory || "";
       $("#settings-creations-dir").value = state.settings.creationsDirectory || "";
       $("#settings-language").value = state.settings.language || "zh-CN";
       $("#settings-appearance").value = state.settings.appearance || "system";
@@ -2343,8 +2372,8 @@
       ["#settings-language-note", "繁体中文整句转换（台湾用词）；英文覆盖导航、设置和常用按钮，部分说明文字仍为中文。", "English covers navigation, Settings and common buttons; some descriptions remain in Chinese."],
       ["label[for='settings-appearance']", "外观", "Appearance"],
       ["label[for='settings-port']", "本地 API 端口", "Local API port"],
-      ["#page-settings .settings-stack article:nth-of-type(3) p", "新配置默认 8666；运行页默认仅绑定 127.0.0.1。停止模型后更改端口并重新启动生效。", "New configurations default to 8666; the runtime binds to 127.0.0.1 by default. Stop the model before changing the port, then restart for it to take effect."],
-      ["#page-settings .settings-stack article:nth-of-type(4) h2", "应用更新", "App updates"],
+      ["#settings-port-note", "新配置默认 8666；运行页默认仅绑定 127.0.0.1。停止模型后更改端口并重新启动生效。", "New configurations default to 8666; the runtime binds to 127.0.0.1 by default. Stop the model before changing the port, then restart for it to take effect."],
+      ["#page-settings .app-update-card h2", "应用更新", "App updates"],
       ["#page-settings .app-update-card > p", "只查询本项目公开 GitHub Release 的版本与发行说明；不会自动下载或安装。", "Checks this project's public GitHub Releases for version and notes only; nothing is downloaded or installed."],
       ["#check-app-update", "检查应用更新", "Check for app updates"],
       ["#page-settings .settings-actions button[type='submit']", "保存设置", "Save settings"],
@@ -2470,7 +2499,7 @@
       state.settings = await invoke("save_app_settings", {
         settings: { ...current, modelDirectory: path },
       });
-      $("#settings-model-dir").value = state.settings.modelDirectory;
+      $("#settings-model-dir").value = state.settings.modelDirectory || "";
       await Promise.all([refreshModelStorage(), loadModels()]);
       showToast("模型目录已更改；已有文件不会自动搬移");
     } catch (error) {
