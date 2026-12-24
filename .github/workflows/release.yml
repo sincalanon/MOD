@@ -48,6 +48,14 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check UI ↔ Rust command bindings
+        shell: bash
+        run: python3 tests/check_invokes.py || python tests/check_invokes.py
+
+      - name: Frontend unit tests
+        shell: bash
+        run: node --test ui/*.test.js
+
       - name: Test
         shell: bash
         run: cargo test --locked --features desktop
