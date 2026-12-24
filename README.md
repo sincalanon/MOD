@@ -60,7 +60,7 @@ MOD 是一个独立的开源桌面应用。它以 [llama.cpp](https://github.com
 
 “已具备”表示 MOD 有对应的独立实现，不代表行为与 LocModel 完全一致。
 
-| 功能 | LocModel | MOD v1.0.0 |
+| 功能 | LocModel | MOD v1.1.0 |
 | --- | --- | --- |
 | 本地对话（llama.cpp）与聊天管理 | 有 | 已具备 |
 | 引擎安装更新，CPU / Vulkan / CUDA | 有 | 已具备（官方 Release + SHA-256） |
@@ -92,12 +92,14 @@ MOD 是一个独立的开源桌面应用。它以 [llama.cpp](https://github.com
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10/11 x64 | `MOD_1.0.0_x64-setup.exe` | NSIS 安装器；缺少 WebView2 时会联网安装 |
+| Windows 10/11 x64 | `MOD_1.1.0_x64-setup.exe` | NSIS 安装器；缺少 WebView2 时会联网安装 |
 | Windows 10/11 x64 | `MOD.exe` | 免安装版（需要系统已有 WebView2） |
-| Linux x86_64 | `MOD_1.0.0_amd64.deb` | 需要 WebKitGTK 4.1 |
-| Linux x86_64 | `MOD_1.0.0_amd64.AppImage` | 下载后 `chmod +x` 直接运行 |
+| Linux x86_64 | `MOD_1.1.0_amd64.deb` | 需要 WebKitGTK 4.1 |
+| Linux x86_64 | `MOD_1.1.0_amd64.AppImage` | 下载后 `chmod +x` 直接运行 |
 
-安装包不含推理引擎和模型权重。首次打开后在“概览”页按三步走：检测硬件 → 安装引擎 → 准备模型。
+安装包不含推理引擎和模型权重。首次打开后在“概览”页按三步走：检测硬件 → 安装引擎 → 准备模型。之后在“对话”页点顶部的模型名选一个本地模型（或直接发送，MOD 会自动加载），也可以在“设置 → 第三方 API”里添加 DeepSeek / 通义 / 魔搭 ModelScope 等 API 后直接对话。
+
+**对话出错时**：错误会直接显示在对话里，并给出下一步按钮。常见原因：还没安装引擎或模型（按引导安装）、API Key 或模型名不对（设置里点“测试对话”）、电脑开着系统代理（v1.1 起本机地址已自动绕过代理）。
 
 > 安装包未做代码签名，Windows 可能弹出 SmartScreen 提示。
 
@@ -129,6 +131,7 @@ mod-cli ./engine.json                       # 按 JSON 配置直接启动 llama-
 cargo run --features desktop --bin MOD            # 开发运行桌面版
 cargo test --locked --features desktop            # Rust 测试
 node --test ui/*.test.js                          # 前端测试
+python3 tests/check_invokes.py                    # 前端 invoke() ↔ Rust 命令/参数一致性检查
 npx @tauri-apps/cli@2 build --features desktop -- --no-default-features   # 打包
 ```
 

@@ -1,15 +1,15 @@
 # 部署与运行手册
 
-本文说明 MOD 1.0.0 各安装包的系统依赖、首次配置和常见故障。MOD 基于 Tauri 2：窗口由操作系统提供的 WebView 绘制。Windows 使用 Microsoft Edge WebView2 Runtime；Linux 使用 GTK 3 与 WebKitGTK 4.1。
+本文说明 MOD 1.1.0 各安装包的系统依赖、首次配置和常见故障。MOD 基于 Tauri 2：窗口由操作系统提供的 WebView 绘制。Windows 使用 Microsoft Edge WebView2 Runtime；Linux 使用 GTK 3 与 WebKitGTK 4.1。
 
 ## 安装包
 
 | 平台 | Release 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10/11 x64 | `MOD_1.0.0_x64-setup.exe` | NSIS 安装向导；缺少 WebView2 时会联网安装微软 Bootstrapper |
+| Windows 10/11 x64 | `MOD_1.1.0_x64-setup.exe` | NSIS 安装向导；缺少 WebView2 时会联网安装微软 Bootstrapper |
 | Windows 10/11 x64 | `MOD.exe` | 免安装版，单个可执行文件；需要系统已装 WebView2 Runtime（Windows 11 自带） |
-| Linux x86_64 | `MOD_1.0.0_amd64.deb` | `sudo apt install ./MOD_1.0.0_amd64.deb`，会自动拉取 WebKitGTK 等依赖 |
-| Linux x86_64 | `MOD_1.0.0_amd64.AppImage` | `chmod +x MOD_1.0.0_amd64.AppImage && ./MOD_1.0.0_amd64.AppImage` |
+| Linux x86_64 | `MOD_1.1.0_amd64.deb` | `sudo apt install ./MOD_1.1.0_amd64.deb`，会自动拉取 WebKitGTK 等依赖 |
+| Linux x86_64 | `MOD_1.1.0_amd64.AppImage` | `chmod +x MOD_1.1.0_amd64.AppImage && ./MOD_1.1.0_amd64.AppImage` |
 
 所有安装包都由 GitHub Actions 在对应系统上构建，未做代码签名，Windows 可能出现 SmartScreen 提示（“更多信息 → 仍要运行”）。
 

@@ -148,7 +148,7 @@
   }
 
   function about() {
-    MOD.modal("关于 MOD", `<div class="mod-about"><img src="./brand-mark.svg" alt="" width="72" height="72"><div><h2>MOD</h2><p>本地 AI 工作台：对话、Agent、知识库、MCP、技能、画图、视频、远程访问。</p><p class="muted tiny">版本 ${esc(window.ModAppVersion?.current || "1.0.0")} · MIT 开源 · <a href="https://github.com/sincalanon/MOD" target="_blank" rel="noopener noreferrer">GitHub</a></p><p class="muted tiny">第三方组件：llama.cpp、stable-diffusion.cpp（运行时下载）、KaTeX（MIT）、OpenCC / opencc-js（Apache-2.0 / MIT）。</p></div></div>`);
+    MOD.modal("关于 MOD", `<div class="mod-about"><img src="./brand-mark.svg" alt="" width="72" height="72"><div><h2>MOD</h2><p>本地 AI 工作台：对话、Agent、知识库、MCP、技能、画图、视频、远程访问。</p><p class="muted tiny">版本 ${esc(window.ModAppVersion?.current || "1.1.0")} · MIT 开源 · <a href="https://github.com/sincalanon/MOD" target="_blank" rel="noopener noreferrer">GitHub</a></p><p class="muted tiny">第三方组件：llama.cpp、stable-diffusion.cpp（运行时下载）、KaTeX（MIT）、OpenCC / opencc-js（Apache-2.0 / MIT）。</p></div></div>`);
   }
 
   // 运行页：视觉投影 mmproj（多模态模型看图）
