@@ -469,40 +469,30 @@ pub fn latest_release(
     }
     let client = client()?;
     let repo = kind.api_repo();
-    let releases = if kind == EngineKind::Media {
+    let found = if kind == EngineKind::Media {
         let endpoint = format!("https://api.github.com/repos/{repo}/releases/latest");
         let release: GitHubRelease = get_json(&client, &endpoint)?;
-        vec![release]
+        first_matching_release(kind, variant, platform, permit_prerelease, std::iter::once(release))?
     } else {
-        // llama.cpp 的语义化稳定 Release 可能不附带 Windows 二进制；从官方 Release 列表中
-        // 选择最近一个确实提供 CPU x64 ZIP 且带 GitHub SHA-256 digest 的版本。
-        let mut all = Vec::new();
-        for page in 1..=5 {
+        // llama.cpp 几乎每天都发 Release。按页（每页 30 个，最多 10 页）向后翻，
+        // 一旦遇到第一个带当前平台/变体资产（且有 SHA-256 digest）的版本就停止，
+        // 不再一次性拉取 500 个 Release；没有任何资产的 Release（例如刚创建、资产还没上传的 latest）直接跳过。
+        let mut found = None;
+        for page in 1..=10 {
             let endpoint =
-                format!("https://api.github.com/repos/{repo}/releases?per_page=100&page={page}");
-            let mut page_items: Vec<GitHubRelease> = get_json(&client, &endpoint)?;
-            let empty = page_items.is_empty();
-            all.append(&mut page_items);
-            if empty {
+                format!("https://api.github.com/repos/{repo}/releases?per_page=30&page={page}");
+            let page_items: Vec<GitHubRelease> = get_json(&client, &endpoint)?;
+            if page_items.is_empty() {
+                break;
+            }
+            found = first_matching_release(kind, variant, platform, permit_prerelease, page_items)?;
+            if found.is_some() {
                 break;
             }
         }
-        all
+        found
     };
-
-    let mut candidates = Vec::new();
-    for release in releases {
-        if release.draft || (release.prerelease && !permit_prerelease) {
-            continue;
-        }
-        if let Some(info) = release_to_info(kind, variant, platform, &release)? {
-            candidates.push(info);
-        }
-        if kind == EngineKind::Media && !candidates.is_empty() {
-            break;
-        }
-    }
-    candidates.into_iter().next().ok_or_else(|| {
+    found.ok_or_else(|| {
         let extra = if kind == EngineKind::Chat && !permit_prerelease {
             "；若接受官方预览版，可显式使用 --allow-prerelease"
         } else {
@@ -515,6 +505,25 @@ pub fn latest_release(
             extra
         ))
     })
+}
+
+/// 依次检查 Release，返回第一个可用的；跳过草稿、（不允许时的）预览版以及没有任何资产的 Release。
+fn first_matching_release(
+    kind: EngineKind,
+    variant: EngineVariant,
+    platform: AssetPlatform,
+    permit_prerelease: bool,
+    releases: impl IntoIterator<Item = GitHubRelease>,
+) -> AppResult<Option<ReleaseInfo>> {
+    for release in releases {
+        if release.draft || (release.prerelease && !permit_prerelease) || release.assets.is_empty() {
+            continue;
+        }
+        if let Some(info) = release_to_info(kind, variant, platform, &release)? {
+            return Ok(Some(info));
+        }
+    }
+    Ok(None)
 }
 
 #[cfg(feature = "desktop")]
@@ -1625,6 +1634,23 @@ mod tests {
                 state: "uploaded".into(),
             }],
         }
+    }
+
+    #[test]
+    fn stops_at_first_release_with_matching_asset_and_skips_empty() {
+        let mut empty = release(EngineKind::Chat);
+        empty.tag_name = "b99999".into();
+        empty.html_url = format!("https://github.com/{}/releases/tag/b99999", EngineKind::Chat.api_repo());
+        empty.assets.clear();
+        let good = release(EngineKind::Chat);
+        let mut later = release(EngineKind::Chat);
+        later.tag_name = "b00001".into();
+        let picked = first_matching_release(EngineKind::Chat, EngineVariant::Cpu, AssetPlatform::current(), true, vec![empty, good, later])
+            .unwrap()
+            .unwrap();
+        assert_eq!(picked.tag, release(EngineKind::Chat).tag_name);
+        let none = first_matching_release(EngineKind::Chat, EngineVariant::Cpu, AssetPlatform::current(), true, Vec::new()).unwrap();
+        assert!(none.is_none());
     }
 
     #[test]
