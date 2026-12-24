@@ -145,7 +145,8 @@ fn handle_request(mut request: tiny_http::Request, token: &str, upstream: Upstre
     let mut body = Vec::new();
     if request.as_reader().take(64 * 1024 * 1024).read_to_end(&mut body).is_err() { let _ = request.respond(json_error(400, "读取请求失败")); return; }
     let target = format!("{}/{}", base.trim_end_matches('/'), path.trim_start_matches("/v1/"));
-    let client = match reqwest::blocking::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(3600)).build() { Ok(c) => c, Err(e) => { let _ = request.respond(json_error(500, &e.to_string())); return; } };
+    let builder = if crate::openai::is_local_url(&base) { reqwest::blocking::Client::builder().no_proxy() } else { reqwest::blocking::Client::builder() };
+    let client = match builder.connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(3600)).build() { Ok(c) => c, Err(e) => { let _ = request.respond(json_error(500, &e.to_string())); return; } };
     let mut req = client.request(if method == tiny_http::Method::Get { reqwest::Method::GET } else { reqwest::Method::POST }, target).header("Content-Type", "application/json");
     if !key.is_empty() { req = req.bearer_auth(key); }
     if method != tiny_http::Method::Get { req = req.body(body); }

@@ -2973,6 +2973,7 @@ fn wait_server_ready(
 ) -> Result<(), String> {
     let endpoint = format!("http://{host}:{port}/health");
     let client = reqwest::blocking::Client::builder()
+        .no_proxy()
         .timeout(Duration::from_millis(700))
         .build()
         .map_err(|error| error.to_string())?;
@@ -3234,6 +3235,7 @@ async fn chat_stream(
             status.bind_host, settings.api_port
         );
         let client = reqwest::blocking::Client::builder()
+            .no_proxy()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30 * 60))
             .build()
@@ -3392,6 +3394,7 @@ fn execute_scheduled_prompt(app: &AppHandle, prompt: &str) -> Result<String, Str
         return Err("当前没有运行中的本地模型".to_string());
     }
     let client = reqwest::blocking::Client::builder()
+            .no_proxy()
         .connect_timeout(SCHEDULED_PROMPT_CONNECT_TIMEOUT)
         .timeout(SCHEDULED_PROMPT_TIMEOUT)
         .build()
@@ -3620,7 +3623,7 @@ fn main() {
             save_push_channel,
             delete_push_channel,
             set_scheduled_task_enabled,
-ext::ext_settings, ext::api_save, ext::api_models, ext::llm_stream, ext::llm_abort, ext::llm_chat,
+ext::ext_settings, ext::api_save, ext::api_models, ext::api_test, ext::llm_stream, ext::llm_abort, ext::llm_chat,
             ext::kb_list, ext::kb_create, ext::kb_rename, ext::kb_delete, ext::kb_remove_file, ext::kb_add, ext::kb_pick, ext::kb_refresh, ext::kb_search,
             ext::kb_settings_save, ext::kb_pick_embed_model, ext::kb_embed_status, ext::kb_embed_start, ext::kb_embed_stop,
             ext::mcp_config, ext::mcp_save_config, ext::mcp_restart, ext::mcp_status, ext::mcp_tools, ext::mcp_call,

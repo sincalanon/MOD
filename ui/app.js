@@ -91,7 +91,7 @@
     $$(".page").forEach((view) => view.classList.toggle("active", view.id === `page-${safePage}`));
     document.body.dataset.page = safePage;
     $$(".nav-item").forEach((item) => {
-      const active = item.dataset.page === safePage;
+      const active = item.dataset.page === safePage || (item.dataset.also || "").split(" ").includes(safePage);
       item.classList.toggle("active", active);
       if (active) item.setAttribute("aria-current", "page"); else item.removeAttribute("aria-current");
     });
@@ -1139,7 +1139,10 @@
     const input = $("#chat-input");
     const send = $("#send-chat");
     if (!input || !send) return;
-    send.disabled = !chatReady() || state.busyChat || (!input.value.trim() && !state.draftAttachments.length && !(window.MOD?.chatExt?.draftImages?.length));
+    if (state.busyChat) { send.disabled = false; send.classList.add("stop"); send.title = "停止生成"; send.setAttribute("aria-label", "停止生成"); window.MOD?.chatFlow?.render?.(); return; }
+    send.classList.remove("stop"); send.title = "发送（Enter）"; send.setAttribute("aria-label", "发送");
+    send.disabled = state.startingModel || (!input.value.trim() && !state.draftAttachments.length && !(window.MOD?.chatExt?.draftImages?.length));
+    window.MOD?.chatFlow?.render?.();
   }
 
   async function importLocalModel() {
@@ -1166,8 +1169,8 @@
   function renderRecommendedModels() {
     const availableBytes = Number(state.hardware?.availableMemoryBytes) || 0;
     $("#recommendation-note").textContent = availableBytes > 0
-      ? `已检测到 ${fmtBytes(availableBytes)} 可用内存。分类按关键词检索 Hugging Face GGUF 仓库；“适合我的电脑”只筛选单文件大小不超过当前可用内存的候选，不保证模型兼容或可运行，模型文件大小也不等于实际内存需求。`
-      : "未检测到可用内存；不会显示本机适配建议。其余分类仍可搜索 Hugging Face GGUF 仓库，性能数据不作估算。";
+      ? `按这台电脑的 ${state.hardware?.gpuMemoryBytes ? `${fmtBytes(state.hardware.gpuMemoryBytes)} 显存 + ` : ""}${fmtBytes(availableBytes)} 可用内存挑选；“流畅”= 能全部放进显卡或很小的模型。`
+      : "正在检测这台电脑的内存…";
     $$("[data-recommend-category]").forEach((button) => {
       const active = button.dataset.recommendCategory === state.recommendationCategory;
       button.classList.toggle("active", active);
@@ -1218,53 +1221,64 @@
     });
   }
 
+  // 本机建议：精选模型目录（不需要先搜索），按本机显存 / 内存标出“流畅 / 可用 / 较慢”，一键下载推荐量化。
   async function searchRecommendationModels(category = state.recommendationCategory) {
     const config = recommendationCategoryConfig[category];
     if (!config) return;
     state.recommendationCategory = category;
-    const requestId = ++state.recommendationSeq;
     state.recommendationsLoaded = false;
     renderRecommendedModels();
     const box = $("#recommendation-results");
-    const availableBytes = Number(state.hardware?.availableMemoryBytes) || 0;
-    if (config.memoryFilter && availableBytes <= 0) {
-      box.innerHTML = `<div class="empty-state">未检测到当前可用内存，无法进行“适合我的电脑”预筛。可选择“全部”浏览真实 GGUF 仓库。</div>`;
-      return;
+    if (!state.catalog) {
+      box.innerHTML = `<div class="empty-state">正在读取推荐模型…</div>`;
+      try { state.catalog = await invoke("model_catalog"); } catch (error) { box.innerHTML = `<div class="error-box">读取推荐模型失败：${escapeText(String(error))}</div>`; return; }
     }
-    box.innerHTML = `<div class="empty-state">正在查询 Hugging Face 的 ${escapeText(config.label)} GGUF 仓库…不会下载权重。</div>`;
-    try {
-      const models = await invoke("search_huggingface", { query: config.query, category: "chat" });
-      if (requestId !== state.recommendationSeq) return;
-      if (!config.memoryFilter) {
-        renderRecommendationCards(models.map((model) => ({ model })), category);
-        state.recommendationsLoaded = true;
-        return;
-      }
-      const candidates = [];
-      const repos = models.slice(0, 8);
-      for (let index = 0; index < repos.length; index += 1) {
-        if (requestId !== state.recommendationSeq) return;
-        $("#recommendation-results").innerHTML = `<div class="empty-state">正在核对 ${index + 1}/${repos.length} 个仓库的真实文件大小…</div>`;
+    const GB = 1024 ** 3;
+    const vram = (Number(state.hardware?.gpuMemoryBytes) || 0) / GB;
+    const ram = (Number(state.hardware?.availableMemoryBytes) || 0) / GB;
+    const tierOf = (m) => {
+      const need = Number(m.minMemGb) || 0;
+      if (vram >= need) return ["fast", "流畅"];
+      if (vram + ram >= need) return (m.tags.includes("moe") || need <= 6) ? ["ok", "可用"] : ["slow", "较慢"];
+      return ["no", "内存不够"];
+    };
+    const installed = new Set((state.models || []).map((model) => model.name.toLowerCase()));
+    let list = state.catalog.filter((m) => !m.tags.includes("embedding"));
+    if (category === "fit") list = list.filter((m) => tierOf(m)[0] !== "no").sort((a, b) => b.paramsB - a.paramsB).slice(0, 8);
+    else if (category === "chat") list = list.filter((m) => m.tags.includes("chat"));
+    else if (category === "code") list = list.filter((m) => m.tags.includes("code") || m.tags.includes("agent"));
+    else if (category === "vision") list = list.filter((m) => m.vision);
+    else if (category === "reasoning") list = list.filter((m) => m.tags.includes("reasoning"));
+    if (!list.length) { box.innerHTML = `<div class="empty-state">这个分类下暂时没有适合这台电脑的模型。可以看看「全部」，或在「Hugging Face 模型库」里搜索。</div>`; state.recommendationsLoaded = true; return; }
+    box.replaceChildren();
+    list.forEach((m) => {
+      const [tier, tierLabel] = tierOf(m);
+      const row = document.createElement("div"); row.className = "catalog-row";
+      const have = [...installed].some((name) => name.includes(m.repo.split("/")[1].replace(/-GGUF$/i, "").toLowerCase()));
+      row.innerHTML = `<div class="c1"><div class="catalog-name"><strong>${escapeText(m.name)}</strong>${m.vision ? '<span class="tag blue">看图</span>' : ""}${m.tags.includes("moe") ? '<span class="tag">MoE</span>' : ""}${have ? '<span class="tag clay">已下载</span>' : ""}</div><div class="catalog-desc"><span class="muted">${escapeText(m.family)} · </span>${escapeText(m.desc)}</div></div>
+        <div class="c2"><span class="mono">${escapeText(m.quant)}</span><span class="muted">约 ${m.sizeGb.toFixed(1)} GB</span></div>
+        <div class="c3"><span class="tier ${tier}">${tierLabel}</span><small class="muted">需要约 ${m.minMemGb} GB</small></div>
+        <div class="c4"></div>`;
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = have ? "button soft" : "button primary";
+      action.textContent = have ? "去运行" : `下载 ${m.sizeGb.toFixed(1)} GB`;
+      const detail = document.createElement("div"); detail.className = "hf-files catalog-files"; detail.hidden = true;
+      action.addEventListener("click", async () => {
+        if (have) { location.hash = "#chat"; return; }
+        if (!detail.hidden) { detail.hidden = true; return; }
+        detail.hidden = false; detail.textContent = "正在读取仓库文件…";
         try {
-          const files = await invoke("huggingface_files", { repoId: repos[index].repoId });
-          const eligible = files.filter((file) => Number.isFinite(Number(file.sizeBytes)) && Number(file.sizeBytes) > 0
-            && Number(file.sizeBytes) <= availableBytes && typeof file.sha256 === "string"
-            && /^[0-9a-f]{64}$/i.test(file.sha256) && !isShardedGguf(file.name));
-          if (eligible.length) candidates.push({ model: repos[index], files: eligible });
-        } catch { /* Skip repositories whose file metadata is unavailable; no size is guessed. */ }
-      }
-      if (requestId !== state.recommendationSeq) return;
-      renderRecommendationCards(candidates, category);
-      state.recommendationsLoaded = true;
-    } catch (error) {
-      if (requestId !== state.recommendationSeq) return;
-      const failure = document.createElement("div"); failure.className = "error-box";
-      const message = document.createElement("p"); message.textContent = `推荐查询失败：${error}`;
-      const retry = document.createElement("button"); retry.className = "button secondary"; retry.textContent = "重试";
-      retry.addEventListener("click", () => searchRecommendationModels(category));
-      failure.append(message, retry); box.replaceChildren(failure);
-      state.recommendationsLoaded = true;
-    }
+          const files = await invoke("huggingface_files", { repoId: m.repo });
+          const q = m.quant.toLowerCase();
+          files.sort((a, b) => Number(!a.name.toLowerCase().includes(q)) - Number(!b.name.toLowerCase().includes(q)));
+          await loadHfFiles(m.repo, detail, files);
+        } catch (error) { detail.textContent = `读取文件失败：${error}（可在「设置 → 模型下载源」切换到 hf-mirror 国内镜像后重试）`; }
+      });
+      row.querySelector(".c4").append(action);
+      box.append(row, detail);
+    });
+    state.recommendationsLoaded = true;
   }
 
   const hfCategoryConfig = {
@@ -1851,7 +1865,7 @@
         chatModelSelect.value = state.runtime.modelName;
       }
       chatModelSelect.disabled = !state.models.length || state.busyChat;
-      $("#chat-input").disabled = !chatReady() || state.busyChat;
+      $("#chat-input").disabled = false;
       updateChatSendState();
       $("#chat-hint").textContent = state.runtime.running
         ? (state.chatStream
@@ -1871,7 +1885,7 @@
       $("#stop-model").disabled = true;
       $("#chat-model-state").textContent = "状态未知 · 无法确认本地服务";
       $("#chat-model-select").disabled = true;
-      $("#chat-input").disabled = true;
+      $("#chat-input").disabled = false;
       $("#chat-local-port").textContent = "本地服务状态未知";
       $("#chat-local-port").dataset.lan = "false";
       $("#chat-local-port").title = "暂时无法读取本机服务状态；聊天已禁用以避免使用过期状态";
@@ -1982,7 +1996,8 @@
     const pane = $("#chat-messages"); pane.replaceChildren();
     if (!session.messages.length) {
       const welcome = document.createElement("div"); welcome.className = "welcome";
-      welcome.innerHTML = `<div class="welcome-mark">◇</div><h2>有什么可以帮你？</h2><p>模型完全在你的电脑上运行；聊天内容不会上传。选择一个已安装的本地模型后即可开始。</p><a class="button secondary" href="#run">前往运行管理</a>`;
+      welcome.innerHTML = `<h2>有什么可以帮你？</h2><p>${window.MOD?.chatExt?.usingApi?.() ? "消息会发送到所选的第三方 API。" : "模型完全在你的电脑上运行，对话内容不会上传。"}</p>`;
+      setTimeout(() => window.MOD?.chatFlow?.render?.(), 0);
       pane.append(welcome);
     } else {
       session.messages.forEach((message, index) => {
@@ -1990,11 +2005,12 @@
         row.className = `message ${message.role === "user" ? "user" : "assistant"}${message.error ? " message-error" : ""}`;
         const label = document.createElement("small");
         const sourceName = message.source || window.MOD?.chatExt?.sourceName?.() || "本地模型";
-        label.textContent = message.error ? "请求失败" : (message.streaming ? `${message.role === "user" ? "你" : sourceName} · 正在生成` : (message.role === "user" ? "你" : (message.source || "模型")));
+        label.textContent = message.notice ? (message.noticeTitle || "提示") : message.error ? "请求失败" : (message.streaming ? `${message.role === "user" ? "你" : sourceName} · 正在生成` : (message.role === "user" ? "你" : (message.source || "模型")));
         const content = document.createElement("div"); content.className = "message-content";
         const rendered = !message.streaming && !message.error && message.role !== "user" && window.MOD?.renderMarkdown;
         if (rendered) content.innerHTML = window.MOD.renderMarkdown(message.content || "");
-        else content.textContent = message.content || (message.streaming ? "等待模型首个文本片段…" : "");
+        else if (message.notice) content.textContent = message.noticeDetail || message.content;
+        else content.textContent = message.content || (message.streaming ? "正在思考…" : "");
         if (message.streaming) content.dataset.chatStreamContent = "true";
         const extraTop = window.MOD?.chatExt?.decorateTop?.(message);
         row.append(label);
@@ -2015,7 +2031,9 @@
           if (danger) button.classList.add("message-delete-action");
           button.addEventListener("click", handler); actions.append(button);
         };
-        if (message.error) addAction("重试", "重新发送本地推理请求", () => retryChatMessage(session, index));
+        if (message.notice) {
+          (message.actions || []).forEach(([label, href]) => addAction(label, label, () => { location.hash = href; }));
+        } else if (message.error) addAction("重试", "重新发送", () => retryChatMessage(session, index));
         else if (message.role === "user") {
           addAction("编辑", "编辑这条用户消息并重新生成后续回答", () => editChatMessage(session, index));
           addAction("复制", "复制消息文本", () => copyChatText(message.content));
@@ -2093,7 +2111,9 @@
       } else {
         await invoke("chat_stream", { requestId, messages, temperature: state.chatPreferences.temperature });
       }
-      if (!assistantMessage.content) throw new Error("本机模型没有生成文本回复");
+      if (!assistantMessage.content && state.chatStream?.stopped) assistantMessage.content = "（已停止）";
+      if (!assistantMessage.content && assistantMessage.reasoning) assistantMessage.content = "（模型只输出了思考过程，没有给出正文。可以在对话设置里调高长度或换一个模型。）";
+      if (!assistantMessage.content) throw new Error("模型没有返回任何文字。请确认模型已加载完成；如果用的是 API，请检查模型名是否正确。");
       delete assistantMessage.streaming;
       session.updatedAt = Date.now(); saveSessions();
     } catch (error) {
@@ -2103,8 +2123,9 @@
       }
       delete assistantMessage.streaming;
       assistantMessage.error = true;
-      if (!assistantMessage.content) assistantMessage.content = String(error).slice(0, 2000);
-      showToast(`本机流式回复中断：${String(error).slice(0, 300)}`, "error");
+      if (!assistantMessage.content) assistantMessage.content = String(error?.message || error).slice(0, 2000);
+      else assistantMessage.content += `\n\n（回复中断：${String(error?.message || error).slice(0, 600)}）`;
+      showToast(`对话失败：${String(error?.message || error).slice(0, 200)}`, "error");
       session.updatedAt = Date.now(); saveSessions();
     } finally {
       state.chatStream = null;
@@ -2112,11 +2133,60 @@
     }
   }
 
+  async function stopChat() {
+    const stream = state.chatStream;
+    if (!stream) return;
+    stream.stopped = true;
+    try { await invoke("llm_abort", { requestId: stream.requestId }); } catch { /* 已经结束 */ }
+    $("#chat-hint").textContent = "已停止生成";
+  }
+
+  // 本地模型没在运行时自动加载（和 LocModel 一样：先打字，发送时自动启动选中的模型）。
+  // 返回 true 表示可以继续发送；否则已在对话里给出明确的下一步。
+  async function ensureChatModel(session) {
+    if (chatReady()) return true;
+    if (state.startingModel) { showToast("模型正在加载，请稍候…"); return false; }
+    if (!state.models.length) { try { state.models = await invoke("list_models"); refreshChatModelSelect(); } catch { /* 下面给出提示 */ } }
+    const select = $("#chat-model-select");
+    const preferred = select?.value || state.pendingRunModel || $("#run-model-select")?.value || "";
+    const modelName = state.models.some((m) => m.name === preferred) ? preferred : (state.models[0]?.name || "");
+    if (!modelName) {
+      pushChatNotice(session, "还没有可用的模型", "先在「模型」页下载一个 GGUF 模型（或导入已有的 .gguf 文件），也可以在「设置 → 模型来源」里添加 DeepSeek、通义、ModelScope 等 OpenAI 兼容 API。", [["去下载模型", "#models"], ["添加 API", "#settings-api"]]);
+      return false;
+    }
+    state.startingModel = modelName; updateChatSendState();
+    $("#chat-hint").textContent = `正在加载 ${modelName}，第一次可能需要几十秒…`;
+    try {
+      if (state.runtime.running) await invoke("stop_local_model");
+      if (select) select.value = modelName;
+      if ($("#run-model-select")) $("#run-model-select").value = modelName;
+      state.runtime = await invoke("start_local_model", { modelName, options: effectiveRunOptions() });
+      showToast(`模型已加载：${modelName}`);
+      return Boolean(state.runtime.running);
+    } catch (error) {
+      pushChatNotice(session, "模型没能启动", String(error).slice(0, 1500), [["打开运行页查看", "#run"], ["检查引擎", "#overview"]]);
+      return false;
+    } finally {
+      state.startingModel = null; await refreshRuntime(); updateChatSendState();
+    }
+  }
+
+  function pushChatNotice(session, title, detail, actions = []) {
+    session.messages.push({ role: "assistant", error: true, notice: true, content: `${title}：${detail}`, noticeTitle: title, noticeDetail: detail, actions, createdAt: Date.now(), source: "MOD" });
+    session.updatedAt = Date.now(); saveSessions(); renderChat();
+  }
+
   async function sendChat(event) {
     event.preventDefault();
+    if (state.busyChat) { await stopChat(); return; }
     const text = $("#chat-input").value.trim();
+    if (!text && !state.draftAttachments.length && !(window.MOD?.chatExt?.draftImages?.length)) return;
+    if (state.startingModel) { showToast("模型正在加载，请稍候…"); return; }
+    if (!chatReady()) {
+      const session0 = ensureSession();
+      if (!(await ensureChatModel(session0))) return;
+    }
     const draftImages = window.MOD?.chatExt?.takeDraftImages?.() || [];
-    if ((!text && !state.draftAttachments.length && !draftImages.length) || !chatReady() || state.busyChat) return;
     const session = ensureSession();
     const message = {
       role: "user",
@@ -2763,7 +2833,7 @@
 
   window.addEventListener("hashchange", () => setPage(location.hash.slice(1)));
   window.MOD = Object.assign(window.MOD || {}, {
-    app: { state, renderChat, saveSessions, ensureSession, currentSession, showToast, setPage, updateChatSendState, refreshRuntime: () => refreshRuntime(), loadGeneratedImages: (p) => loadGeneratedImages(p), openRepo: (repoId) => { setHfCategory("all", true); $("#model-search-query").value = repoId; switchModelTab("download"); location.hash = "#models"; setPage("models"); $("#hf-results").replaceChildren(); loadHfFiles(repoId); } },
+    app: { state, runOptions: () => effectiveRunOptions(), renderChat, saveSessions, ensureSession, currentSession, showToast, setPage, updateChatSendState, refreshRuntime: () => refreshRuntime(), loadGeneratedImages: (p) => loadGeneratedImages(p), openRepo: (repoId) => { setHfCategory("all", true); $("#model-search-query").value = repoId; switchModelTab("download"); location.hash = "#models"; setPage("models"); $("#hf-results").replaceChildren(); loadHfFiles(repoId); } },
   });
   let chatCompactWidth = window.matchMedia("(max-width: 640px)").matches;
   window.addEventListener("resize", () => {

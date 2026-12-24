@@ -25,6 +25,14 @@
 
   const chatExt = (MOD.chatExt = {
     usingApi: () => S.source !== "local" && Boolean(providerOf(S.source)),
+    providers: () => providers(),
+    currentSource: () => (providerOf(S.source) ? S.source : "local"),
+    async setSource(id) {
+      S.source = id === "local" || !providerOf(id) ? "local" : id; store.set("chatSource", S.source);
+      const sel = document.getElementById("mod-source"); if (sel) sel.value = S.source;
+      try { await invoke("api_save", { providers: providers(), source: S.source }); } catch { /* 保存失败不影响对话 */ }
+      applySourceUi(); MOD.app?.refreshRuntime?.();
+    },
     sourceName: () => (S.source === "local" ? "本地模型" : providerOf(S.source)?.name || "API"),
     get draftImages() { return S.draftImages; },
     takeDraftImages() { const imgs = S.draftImages.map((i) => i.url); S.draftImages = []; renderDraftImages(); return imgs; },
@@ -153,7 +161,9 @@
     msgs = [{ role: "system", content: sys }, ...msgs];
     if (!tools.length && !useComputer) {
       if (nonStream) { const r = await invoke("llm_chat", { source, messages: msgs, tools: null, temperature }); message.content = r.content || ""; message.reasoning = r.reasoning_content || ""; return; }
-      await invoke("llm_stream", { requestId, source, messages: msgs, temperature });
+      // 以后端返回的完整文本为准：事件和命令返回走不同通道，短回答时事件可能晚于返回值到达
+      const full = await invoke("llm_stream", { requestId, source, messages: msgs, temperature });
+      if (typeof full === "string" && full.length > (message.content || "").length) { message.content = full; rerender?.(); }
       return;
     }
     // 工具循环（非流式）
@@ -234,22 +244,22 @@
       document.getElementById("chat-attachments")?.after(imgs);
     }
     const kbCount = S.kbUse.size;
+    const ic = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const toolCount = Object.entries(S.tools).filter(([k, v]) => v && k !== "computer").length;
     box.innerHTML = `
-      <button class="chat-tool-button" type="button" data-act="img" title="发送图片给能看图的模型（本地模型需加载 mmproj）">▧ 图片</button>
-      <details class="mod-pop"><summary class="chat-tool-button${kbCount ? " on" : ""}">▤ 知识库${kbCount ? ` · ${kbCount}` : ""}</summary><div class="mod-pop-panel" id="mod-kb-pop"></div></details>
-      <details class="mod-pop"><summary class="chat-tool-button${Object.values(S.tools).some(Boolean) ? " on" : ""}">⚒ 工具</summary><div class="mod-pop-panel">
+      <button class="chat-tool-button" type="button" data-act="img" title="发送图片给能看图的模型（本地模型需加载 mmproj）">${ic('<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m4 17.5 5-4.5 3.5 3 3-2.5 4.5 4"/>')}图片</button>
+      <details class="mod-pop"><summary class="chat-tool-button${kbCount ? " on" : ""}">${ic('<path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v11.5H8.5A3.5 3.5 0 0 1 5 16z"/><path d="M5 16a3.5 3.5 0 0 1 3.5-3.5H19M9 8h6"/>')}知识库${kbCount ? ` · ${kbCount}` : ""}</summary><div class="mod-pop-panel" id="mod-kb-pop"></div></details>
+      <details class="mod-pop"><summary class="chat-tool-button${toolCount ? " on" : ""}">${ic('<path d="M14.5 5.5a4 4 0 0 0-5.3 5.3L4 16l4 4 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.8-.4-.4-2.8z"/>')}工具${toolCount ? ` <b>${toolCount}</b>` : ""}</summary><div class="mod-pop-panel">
         <label><input type="checkbox" data-tool="kb" ${S.tools.kb ? "checked" : ""}> 让模型自己查知识库</label>
         <label><input type="checkbox" data-tool="web" ${S.tools.web ? "checked" : ""}> 联网搜索 / 读网页</label>
         <label><input type="checkbox" data-tool="skills" ${S.tools.skills ? "checked" : ""}> 技能（Skills）</label>
         <label><input type="checkbox" data-tool="mcp" ${S.tools.mcp ? "checked" : ""}> MCP 服务的工具</label>
-        <label><input type="checkbox" data-tool="computer" ${S.tools.computer ? "checked" : ""}> 操作电脑（需要能看图的模型）</label>
-        <label class="sub"><input type="checkbox" data-computer-auto ${S.computerAuto ? "checked" : ""}> 操作电脑时不逐步确认</label>
-        <small>工具调用需要模型支持函数调用（本地模型由 llama-server --jinja 提供）。<a href="#extensions">管理 MCP 和技能 →</a></small>
+        <small>只有启用了技能、MCP 服务或知识库时才会调用工具；工具调用需要模型支持函数调用（本地模型由 llama-server --jinja 提供）。<a href="#extensions">管理 MCP 和技能 →</a></small>
       </div></details>
+      <button class="chat-tool-button${S.tools.computer ? " on" : ""}" type="button" data-act="computer" title="让能看图的模型操作这台电脑（每一步默认需要你确认）">${ic('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>')}操作电脑</button>
       <select class="mod-select" id="mod-role" title="角色（系统提示词）">${roleOptions()}</select>
-      <button class="chat-tool-button" type="button" data-act="roles" title="管理自定义角色">✎</button>
-      <button class="chat-tool-button" type="button" data-act="voice" title="语音输入（Windows：系统听写 Win+H）">🎙</button>
-      <button class="chat-tool-button" type="button" data-act="export" title="导出当前对话为 Markdown">⇩ 导出</button>`;
+      <button class="chat-tool-button" type="button" data-act="roles" title="管理自定义角色">${ic('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>')}角色</button>
+      <button class="chat-tool-button" type="button" data-act="export" title="导出当前对话为 Markdown">${ic('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>')}导出</button>`;
     box.querySelector("#mod-role").value = roleOf(S.role).id;
     renderKbPop();
     // 顶部模型来源
@@ -316,6 +326,7 @@
       }
       renderDraftImages();
     }
+    if (act === "computer") { S.tools.computer = !S.tools.computer; store.set("chatTools", S.tools); if (S.tools.computer) toast("操作电脑：模型会看到屏幕截图并控制鼠标键盘；每一步默认需要你确认"); renderToolbar(); return; }
     if (act === "voice") { try { document.getElementById("chat-input")?.focus(); await invoke("start_dictation"); } catch (err) { toast(MOD.err(err), "error"); } }
     if (act === "export") exportChat();
     if (act === "roles") manageRoles();

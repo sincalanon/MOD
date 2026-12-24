@@ -145,6 +145,20 @@ pub async fn api_models(base_url: String, api_key: String) -> Result<Vec<String>
     blocking(move || openai::list_models(&openai::Endpoint { base_url, api_key, model: String::new() })).await
 }
 
+/// 用一条很短的消息测试第三方 API（地址、Key、模型名），把错误原样告诉用户。
+#[tauri::command]
+pub async fn api_test(base_url: String, api_key: String, model: String) -> Result<String, String> {
+    if model.trim().is_empty() { return Err("请先填写模型名".to_string()); }
+    blocking(move || {
+        let endpoint = openai::Endpoint { base_url, api_key, model };
+        let messages = json!([{ "role": "user", "content": "请只回复：OK" }]);
+        let reply = openai::chat(&endpoint, &messages, None, Some(0.0))?;
+        let text = reply["content"].as_str().unwrap_or_default().trim().to_string();
+        if text.is_empty() && reply["reasoning_content"].as_str().unwrap_or_default().is_empty() { return Err("API 返回了空回答".to_string()); }
+        Ok(if text.is_empty() { "（模型只返回了思考过程）".to_string() } else { text })
+    }).await
+}
+
 fn validate_messages(messages: &Value) -> Result<(), String> {
     let list = messages.as_array().ok_or("messages 需要是数组")?;
     if list.is_empty() || list.len() > 400 { return Err("对话消息数量无效".to_string()); }

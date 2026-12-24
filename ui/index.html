@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./responsive.css" />
   <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="./mod.css" />
+  <link rel="stylesheet" href="./loc-theme.css" />
   <script src="./vendor/katex/katex.min.js" defer></script>
   <script src="./vendor/opencc/cn2t.js" defer></script>
   <script src="./md.js" defer></script>
@@ -35,29 +36,32 @@
   <script src="./remote-ext.js" defer></script>
   <script src="./media-ext.js" defer></script>
   <script src="./settings-ext.js" defer></script>
+  <script src="./chat-flow.js" defer></script>
 </head>
 <body data-page="overview">
+  <script>try{if(localStorage.getItem("mod.sideCollapsed")==="true")document.body.classList.add("sidebar-collapsed")}catch(e){}</script>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#overview"><span class="brand-mark"><img src="./brand-mark.svg" alt="" aria-hidden="true"></span><span><strong>MOD</strong><small>本地 AI 工作台</small></span></a>
-      <div class="nav-caption">工作区</div>
+      <a class="brand" href="#overview" title="MOD"><span class="brand-mark"><img src="./brand-mark.svg" alt="" aria-hidden="true"></span><span class="brand-name">MOD</span></a>
+      <div class="nav-caption" hidden>工作区</div>
       <nav class="side-nav" aria-label="主导航">
-        <a class="nav-item active" href="#overview" data-page="overview"><span>⌂</span>概览</a>
-        <a class="nav-item" href="#models" data-page="models"><span>▱</span>模型</a>
-        <a class="nav-item" href="#run" data-page="run"><span>▷</span>运行</a>
-        <a class="nav-item" href="#chat" data-page="chat"><span>◌</span>对话</a>
-        <a class="nav-item" href="#agent" data-page="agent"><span>▣</span>Agent</a>
-        <a class="nav-item" href="#kb" data-page="kb"><span>▤</span>知识库</a>
-        <a class="nav-item" href="#extensions" data-page="extensions"><span>⚒</span>扩展</a>
-        <a class="nav-item" href="#schedule" data-page="schedule"><span>◷</span>定时</a>
-        <a class="nav-item" href="#image" data-page="image"><span>▧</span>画图</a>
-        <a class="nav-item" href="#video" data-page="video"><span>▻</span>视频</a>
-        <a class="nav-item" href="#tools" data-page="tools"><span>⇆</span>转换</a>
-        <a class="nav-item" href="#remote" data-page="remote"><span>⇋</span>远程</a>
-        <a class="nav-item" href="#monitor" data-page="monitor"><span>⌁</span>监测</a>
-        <a class="nav-item" href="#settings" data-page="settings"><span>☷</span>设置</a>
+        <a class="nav-item active" href="#overview" data-page="overview" title="概览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5v7M13.5 17h7"/></svg><span class="lbl">概览</span></a>
+        <a class="nav-item" href="#models" data-page="models" title="模型"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20.5 7.5v9L12 21.2 3.5 16.5v-9z"/><path d="M3.8 7.6 12 12l8.2-4.4M12 12v9"/></svg><span class="lbl">模型</span></a>
+        <a class="nav-item" href="#run" data-page="run" title="运行"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.6v6.8l5.6-3.4z"/></svg><span class="lbl">运行</span><i class="nav-dot" id="run-dot" hidden></i></a>
+        <a class="nav-item" href="#chat" data-page="chat" title="对话"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M8.5 8.5h7M8.5 11.5h4.5"/></svg><span class="lbl">对话</span></a>
+        <a class="nav-item" href="#agent" data-page="agent" title="Agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="7.5" width="15" height="11" rx="3"/><path d="M12 7.5V4.2M10.2 4.2h3.6M9 12.5v1M15 12.5v1M2.5 12v3M21.5 12v3"/></svg><span class="lbl">Agent</span></a>
+        <a class="nav-item" href="#schedule" data-page="schedule" title="定时"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M12 13v3l2 1.4"/></svg><span class="lbl">定时</span></a>
+        <a class="nav-item" href="#image" data-page="image" title="画图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m4 17.5 5-4.5 3.5 3 3-2.5 4.5 4"/></svg><span class="lbl">画图</span></a>
+        <a class="nav-item" href="#video" data-page="video" title="视频"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="2.5"/><path d="m15.5 10.5 5.5-3v9l-5.5-3"/></svg><span class="lbl">视频</span></a>
+        <a class="nav-item" href="#monitor" data-page="monitor" title="监测"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5h3.5l2.5-6 4 11 2.6-6.5H21"/></svg><span class="lbl">监测</span></a>
+        <a class="nav-item" href="#settings" data-page="settings" title="设置" data-also="kb extensions tools remote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg><span class="lbl">设置</span></a>
       </nav>
-      <div class="sidebar-bottom"><div class="local-note"><i></i><div><strong>本地优先</strong><small>聊天内容留在此设备</small></div></div><small class="version">MOD</small></div>
+      <div class="sidebar-bottom">
+        <div class="local-note" hidden><i></i><div><strong>本地优先</strong><small>聊天内容留在此设备</small></div></div>
+        <button class="side-toggle" id="side-fullscreen" type="button" title="全屏（F11）" aria-label="全屏（F11）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg><span class="lbl">全屏</span></button>
+        <button class="side-toggle" id="side-collapse" type="button" title="收起侧边栏" aria-label="收起侧边栏" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9.5 4v16M15.5 10l-2 2 2 2"/></svg><span class="lbl">收起</span></button>
+        <small class="version">MOD</small>
+      </div>
     </aside>
 
     <main class="main-content">
@@ -188,27 +192,21 @@
           </aside>
           <div class="chat-main">
             <div class="chat-toolbar">
-              <div class="chat-model-picker"><label class="sr-only" for="chat-model-select">选择本地模型</label><select id="chat-model-select" aria-label="选择本地 GGUF 模型"><option value="">本地模型：未选择</option></select><span id="chat-model-state" class="chat-runtime-state">未启动</span><span id="chat-local-port" class="chat-offline-state"><i></i>本机运行 · 不联网</span></div>
+              <div class="chat-model-picker"><div class="chat-model-anchor"><button class="chat-model-pill" id="chat-model-pill" type="button" aria-haspopup="menu" aria-expanded="false" data-state="idle"><i class="pill-dot"></i><span class="pill-text">本地模型：还没有启动</span><span class="pill-caret">▾</span></button><div class="chat-model-menu" id="chat-model-menu" role="menu" hidden></div></div><label class="sr-only" for="chat-model-select">选择本地模型</label><select id="chat-model-select" class="sr-only" aria-label="选择本地 GGUF 模型"><option value="">本地模型：未选择</option></select><span id="chat-model-state" class="chat-runtime-state">未启动</span><span id="chat-local-port" class="chat-offline-state"><i></i>本机运行 · 不联网</span></div>
               <div class="chat-toolbar-actions"><button class="button secondary icon-button" id="toggle-chat-sidebar" type="button" aria-label="收起对话列表" aria-expanded="true" aria-controls="chat-sidebar" title="收起对话列表">◧</button><button class="text-button" id="clear-chat" type="button">清空当前对话</button></div>
             </div>
-            <div id="chat-messages" class="chat-messages" aria-live="polite"><div class="welcome"><div class="welcome-mark">◇</div><h2>有什么可以帮你？</h2><p>模型完全在你的电脑上运行；对话内容不会上传。选择并启动一个本地 GGUF 模型后即可聊天。</p><a class="button secondary" href="#run">前往运行管理</a></div></div>
+            <div id="chat-messages" class="chat-messages" aria-live="polite"><div class="welcome"><h2>有什么可以帮你？</h2><p>模型完全在你的电脑上运行，对话内容不会上传。</p></div></div>
             <form id="chat-form" class="chat-compose">
               <div id="chat-attachments" class="chat-attachments" aria-live="polite"></div>
-              <textarea id="chat-input" rows="3" maxlength="30000" placeholder="输入消息…（Enter 发送，Shift+Enter 换行）" disabled></textarea>
+              <textarea id="chat-input" rows="2" maxlength="30000" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
               <div class="compose-toolbar">
                 <input id="chat-file-input" class="sr-only" type="file" multiple accept=".txt,.md,.markdown,.csv,.tsv,.json,.jsonl,.log,.yaml,.yml,.toml,.xml,.html,.css,.js,.ts,.tsx,.jsx,.rs,.py,.go,.java,.c,.cpp,.h,.sql" />
-                <button class="chat-tool-button" id="attach-files" type="button" title="添加纯文本或代码文件；仅在本机读取，不上传">⌁ 附件</button>
-                <details class="tool-menu"><summary class="chat-tool-button">工具说明⌄</summary><div class="tool-menu-panel"><p>普通对话尚未接入工具调用。本机文件列表、读取、文本搜索、新建文件，以及经确认的覆盖、删除和命令，已随应用内置在 Agent 页面，无需另行下载。</p><a class="button secondary" href="#agent">打开 Agent</a><p>网页搜索、知识库等能力尚未实现，需要后续接入相应服务或后端；单独下载模型不会自动提供这些功能。</p></div></details>
-                <button class="chat-tool-button unavailable" type="button" disabled title="未接入经过审批的电脑操作能力；不会控制鼠标、键盘或修改文件">▣ 操作电脑</button>
-                <button class="chat-tool-button unavailable" type="button" disabled title="没有图像模型权重或生成接口">▧ 画图</button>
-                <button class="chat-tool-button unavailable" type="button" disabled title="没有视频模型、任务队列或导出接口">▻ 视频</button>
-                <button class="chat-tool-button unavailable" type="button" disabled title="推理服务没有独立思考模式开关；由模型模板决定">♧ 思考：关</button>
-                <details class="chat-settings"><summary class="chat-tool-button">⚙ 对话设置</summary><div class="chat-settings-panel"><label for="chat-temperature">回答随机度 <strong id="chat-temperature-value">0.7</strong></label><input id="chat-temperature" type="range" min="0" max="1.5" step="0.1" value="0.7" /><label class="history-setting"><input id="chat-include-history" type="checkbox" checked />携带最近对话作为上下文（最多 60 条消息）</label><small>使用 llama-server OpenAI 兼容的 SSE 流式接口。设置保存在本机。</small></div></details>
-                <button class="button primary send-chat-button" id="send-chat" type="submit" disabled>发送 ↑</button>
+                <button class="chat-tool-button" id="attach-files" type="button" title="添加纯文本或代码文件；仅在本机读取，不上传"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 11.5-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/></svg>附件</button>
+                <details class="chat-settings"><summary class="chat-tool-button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>对话设置</summary><div class="chat-settings-panel"><label for="chat-temperature">回答随机度 <strong id="chat-temperature-value">0.7</strong></label><input id="chat-temperature" type="range" min="0" max="1.5" step="0.1" value="0.7" /><label class="history-setting"><input id="chat-include-history" type="checkbox" checked />携带最近对话作为上下文（最多 60 条消息）</label><small>使用 llama-server OpenAI 兼容的 SSE 流式接口。设置保存在本机。</small></div></details>
+                <button class="button primary send-chat-button" id="send-chat" type="submit" disabled title="发送（Enter）" aria-label="发送">发送</button>
               </div>
-              <div class="chat-capability-note">本页不执行工具调用；需要操作本机工作区时请使用已内置的 Agent。附件仅支持本机读取的 UTF-8 文本/代码，不支持图片或 PDF；画图/视频与思考切换在本页不可用。</div>
-              <div class="compose-footnote"><span class="muted tiny" id="chat-hint">先在“运行”页面启动模型</span><span class="muted tiny">本机保存 · 实时流式回复</span></div>
             </form>
+              <div class="compose-footnote"><span class="muted tiny" id="chat-hint">点上方的模型名选择模型；发送时会自动加载</span><span class="muted tiny">本机保存 · 实时流式回复</span></div>
           </div>
         </div>
       </section>
@@ -446,6 +444,7 @@
 
 
       <section class="page" id="page-kb" data-title="知识库">
+        <nav class="settings-subnav" aria-label="设置分类"><a href="#settings">通用设置</a><a href="#kb" class="active">知识库</a><a href="#extensions">MCP 与技能</a><a href="#tools">格式转换</a><a href="#remote">远程访问</a></nav>
         <div class="page-intro"><div><div class="eyebrow">KNOWLEDGE BASE</div><h1>知识库</h1><p class="intro-copy">把自己的资料（PDF、Word、PPT、Excel、TXT、Markdown、代码）加进来，对话时模型先检索最相关的段落再回答，并注明出处。资料只保存在本机。</p></div><button class="button primary" id="kb-new" type="button">＋ 新建知识库</button></div>
         <div class="mod-grid-2">
           <section class="card"><h2>我的知识库</h2><div id="kb-list" class="mod-list"><p class="muted">正在读取…</p></div></section>
@@ -462,6 +461,7 @@
       </section>
 
       <section class="page" id="page-extensions" data-title="扩展">
+        <nav class="settings-subnav" aria-label="设置分类"><a href="#settings">通用设置</a><a href="#kb">知识库</a><a href="#extensions" class="active">MCP 与技能</a><a href="#tools">格式转换</a><a href="#remote">远程访问</a></nav>
         <div class="page-intro"><div><div class="eyebrow">EXTENSIONS</div><h1>扩展：MCP 服务与技能</h1><p class="intro-copy">MCP 服务把外部工具（文件系统、浏览器、数据库、Blender……）交给模型调用；技能（SKILL.md）是可复用的做事说明。在对话页的「工具」里开启后使用，Agent 页可挑选技能注入。</p></div></div>
         <div class="mod-tabs" role="tablist"><button class="active" data-ext-tab="mcp" type="button">MCP 服务</button><button data-ext-tab="skills" type="button">技能 Skills</button></div>
         <section class="card" id="ext-mcp">
@@ -478,6 +478,7 @@
       </section>
 
       <section class="page" id="page-tools" data-title="转换">
+        <nav class="settings-subnav" aria-label="设置分类"><a href="#settings">通用设置</a><a href="#kb">知识库</a><a href="#extensions">MCP 与技能</a><a href="#tools" class="active">格式转换</a><a href="#remote">远程访问</a></nav>
         <div class="page-intro"><div><div class="eyebrow">CONVERT &amp; QUANTIZE</div><h1>模型转换与量化 · 精选模型</h1><p class="intro-copy">把 Hugging Face 的 safetensors 模型转成 GGUF，或把大的 GGUF 量化成更小的版本；也可以从精选目录里挑选适合本机的模型。</p></div></div>
         <section class="card"><div class="between"><h2>精选模型</h2><div class="mod-row"><select id="cat-filter"><option value="">全部</option><option value="fit">适合本机</option><option value="chat">对话</option><option value="vision">看图</option><option value="code">编程</option><option value="reasoning">推理</option><option value="agent">Agent</option><option value="embedding">嵌入（知识库）</option></select></div></div><div id="cat-list" class="mod-cards"></div></section>
         <div class="mod-grid-2">
@@ -495,6 +496,7 @@
       </section>
 
       <section class="page" id="page-remote" data-title="远程">
+        <nav class="settings-subnav" aria-label="设置分类"><a href="#settings">通用设置</a><a href="#kb">知识库</a><a href="#extensions">MCP 与技能</a><a href="#tools">格式转换</a><a href="#remote" class="active">远程访问</a></nav>
         <div class="page-intro"><div><div class="eyebrow">REMOTE ACCESS</div><h1>远程访问</h1><p class="intro-copy">让手机、平板或其他电脑使用这台电脑上的模型：局域网网页聊天 + 带令牌的 OpenAI 兼容 API；或者在手机上用 Telegram 给 Agent 派任务。</p></div></div>
         <div class="mod-grid-2">
           <section class="card"><h2>网页聊天与 API 网关</h2>
@@ -526,6 +528,7 @@
       </section>
 
       <section class="page" id="page-settings" data-title="设置">
+        <nav class="settings-subnav" aria-label="设置分类"><a href="#settings" class="active">通用设置</a><a href="#kb">知识库</a><a href="#extensions">MCP 与技能</a><a href="#tools">格式转换</a><a href="#remote">远程访问</a></nav>
         <div class="page-intro"><div><div class="eyebrow">PREFERENCES</div><h1>设置</h1><p class="intro-copy">配置模型和作品目录、界面外观、本地 API 端口与可选推理引擎。</p></div></div>
         <form id="settings-form" class="settings-stack">
           <article class="card"><h2>模型存放</h2><label for="settings-model-dir">模型目录</label><div class="input-with-button"><input id="settings-model-dir" autocomplete="off" /><button class="button secondary" type="button" id="choose-model-dir">选择目录</button></div><p class="muted tiny">新导入或下载的 GGUF 文件存放在这里；更改目录不会搬移已有模型。</p></article>

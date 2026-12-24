@@ -85,7 +85,17 @@
     if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
   };
   document.addEventListener("keydown", (e) => { if (e.key === "F11") { e.preventDefault(); MOD.toggleFullscreen(); } });
-  MOD.setSidebarCollapsed = (v) => { document.body.classList.toggle("sidebar-collapsed", v); MOD.store.set("sideCollapsed", v); };
+  MOD.setSidebarCollapsed = (v) => {
+    document.body.classList.toggle("sidebar-collapsed", v); MOD.store.set("sideCollapsed", v);
+    const b = document.getElementById("side-collapse");
+    if (b) { b.title = v ? "展开侧边栏" : "收起侧边栏"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-expanded", String(!v)); const l = b.querySelector(".lbl"); if (l) l.textContent = v ? "展开" : "收起"; }
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#side-collapse")) MOD.setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
+    if (e.target.closest("#side-fullscreen")) MOD.toggleFullscreen();
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => MOD.setSidebarCollapsed(MOD.store.get("sideCollapsed", false)));
+  else MOD.setSidebarCollapsed(MOD.store.get("sideCollapsed", false));
 
   // ------------------------------------------------------------ 语言：简体（源）、繁体（OpenCC 整句转换）、英文（词典）
   const SKIP = "textarea, input, pre, code, .message-content, .mod-no-i18n, .chat-messages, .agent-messages, .mod-log, script, style";

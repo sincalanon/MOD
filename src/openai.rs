@@ -49,13 +49,62 @@ impl Endpoint {
     }
 }
 
-fn client(timeout: Duration) -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
+/// 本机或局域网地址（127.0.0.1、localhost、::1、10/172.16/192.168 私有段）。
+/// 这些地址必须绕过系统代理：Windows 上开着 Clash/V2Ray 等“系统代理”时，
+/// reqwest 会把 http://127.0.0.1:8666 也转发给代理，导致本机 llama-server 对话失败
+/// （v1.0.0 “对话无法运行”的根因之一）。
+pub fn is_local_url(base_url: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(base_url.trim()) else { return false };
+    match parsed.host() {
+        Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost") || d.ends_with(".localhost"),
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local() || ip.is_unspecified(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback() || ip.is_unspecified(),
+        None => false,
+    }
+}
+
+fn client_for(endpoint: &Endpoint, timeout: Duration) -> Result<reqwest::blocking::Client, String> {
+    let mut builder = reqwest::blocking::Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(timeout)
-        .user_agent(concat!("MOD/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|error| format!("无法初始化 HTTP 客户端：{error}"))
+        .user_agent(concat!("MOD/", env!("CARGO_PKG_VERSION")));
+    if is_local_url(&endpoint.base_url) {
+        builder = builder.no_proxy();
+    }
+    builder.build().map_err(|error| format!("无法初始化 HTTP 客户端：{error}"))
+}
+
+/// 把 HTTP 错误翻译成用户看得懂的说明（401/403/404/429/5xx）。
+pub fn explain_status(status: u16, body: &str, endpoint: &Endpoint) -> String {
+    let detail = extract_error_message(body).unwrap_or_else(|| body.chars().take(400).collect());
+    let hint = match status {
+        401 => "API Key 无效或未填写（HTTP 401）。请在「设置 → 模型来源 / API」里检查密钥".to_string(),
+        403 => "没有权限访问这个模型（HTTP 403）。请检查 API Key 的权限或账户余额".to_string(),
+        404 => format!("接口或模型不存在（HTTP 404）。请检查地址 {} 和模型名「{}」", endpoint.base_url, endpoint.model),
+        429 => "请求太频繁或额度用完（HTTP 429），请稍后再试".to_string(),
+        400 => "请求被拒绝（HTTP 400）".to_string(),
+        500..=599 => format!("服务端出错（HTTP {status}）"),
+        _ => format!("HTTP {status}"),
+    };
+    if detail.trim().is_empty() { hint } else { format!("{hint}：{}", detail.trim()) }
+}
+
+/// 从 `{"error":{"message":..}}` / `{"error":"..."}` / `{"message":..}` 中取出错误说明。
+pub fn extract_error_message(body: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(body.trim()).ok()?;
+    let e = &value["error"];
+    e["message"].as_str().or_else(|| e.as_str()).or_else(|| value["message"].as_str()).or_else(|| value["detail"].as_str()).map(|s| s.chars().take(600).collect())
+}
+
+fn connect_error(endpoint: &Endpoint, error: reqwest::Error) -> String {
+    if is_local_url(&endpoint.base_url) {
+        if error.is_connect() {
+            return format!("连接不上本机模型服务 {}：模型可能还在加载、已退出或端口被占用。请到「运行」页查看状态后重试（{error}）", endpoint.base_url);
+        }
+        if error.is_timeout() { return format!("本机模型服务 {} 响应超时（{error}）", endpoint.base_url); }
+    }
+    if error.is_timeout() { return format!("连接 {} 超时，请检查网络（{error}）", endpoint.base_url); }
+    format!("连接 {} 失败：{error}", endpoint.base_url)
 }
 
 fn authorized(
@@ -69,20 +118,20 @@ fn authorized(
     }
 }
 
-fn error_body(response: reqwest::blocking::Response) -> String {
-    let status = response.status();
-    let body: String = response.text().unwrap_or_default().chars().take(800).collect();
-    format!("HTTP {status}：{body}")
+fn error_body(response: reqwest::blocking::Response, endpoint: &Endpoint) -> String {
+    let status = response.status().as_u16();
+    let body: String = response.text().unwrap_or_default().chars().take(2000).collect();
+    explain_status(status, &body, endpoint)
 }
 
 /// 列出服务端提供的模型（`GET /models`）。
 pub fn list_models(endpoint: &Endpoint) -> Result<Vec<String>, String> {
     endpoint.validate()?;
-    let response = authorized(client(Duration::from_secs(30))?.get(endpoint.url("models")), endpoint)
+    let response = authorized(client_for(endpoint, Duration::from_secs(30))?.get(endpoint.url("models")), endpoint)
         .send()
-        .map_err(|error| format!("连接 {} 失败：{error}", endpoint.base_url))?;
+        .map_err(|error| connect_error(endpoint, error))?;
     if !response.status().is_success() {
-        return Err(error_body(response));
+        return Err(error_body(response, endpoint));
     }
     let value: Value = response.json().map_err(|error| format!("模型列表不是 JSON：{error}"))?;
     let mut models: Vec<String> = value["data"]
@@ -138,15 +187,15 @@ pub fn chat(
 ) -> Result<Value, String> {
     endpoint.validate()?;
     let response = authorized(
-        client(Duration::from_secs(30 * 60))?
+        client_for(endpoint, Duration::from_secs(30 * 60))?
             .post(endpoint.url("chat/completions"))
             .json(&chat_body(endpoint, messages, tools, temperature, false)),
         endpoint,
     )
     .send()
-    .map_err(|error| format!("连接 {} 失败：{error}", endpoint.base_url))?;
+    .map_err(|error| connect_error(endpoint, error))?;
     if !response.status().is_success() {
-        return Err(error_body(response));
+        return Err(error_body(response, endpoint));
     }
     let value: Value = response.json().map_err(|error| format!("回答不是 JSON：{error}"))?;
     value["choices"][0]["message"]
@@ -195,24 +244,34 @@ pub fn stream_chat(
 ) -> Result<String, String> {
     endpoint.validate()?;
     let response = authorized(
-        client(Duration::from_secs(30 * 60))?
+        client_for(endpoint, Duration::from_secs(30 * 60))?
             .post(endpoint.url("chat/completions"))
             .json(&chat_body(endpoint, messages, None, temperature, true)),
         endpoint,
     )
     .send()
-    .map_err(|error| format!("连接 {} 失败：{error}", endpoint.base_url))?;
+    .map_err(|error| connect_error(endpoint, error))?;
     if !response.status().is_success() {
-        return Err(error_body(response));
+        return Err(error_body(response, endpoint));
     }
     let mut text = String::new();
+    let mut reasoning_len = 0usize;
+    let mut non_sse = String::new();
     let reader = BufReader::new(response);
     for line in reader.lines() {
         if cancelled() {
             break;
         }
         let line = line.map_err(|error| format!("读取流式回答失败：{error}"))?;
-        if let Some(delta) = parse_sse_line(line.trim_end()) {
+        let trimmed = line.trim_end();
+        if let Some(message) = sse_error(trimmed) {
+            return Err(format!("模型服务返回错误：{message}"));
+        }
+        if !trimmed.is_empty() && !trimmed.starts_with("data:") && !trimmed.starts_with(':') && !trimmed.starts_with("event:") && !trimmed.starts_with("id:") && non_sse.len() < 4000 {
+            non_sse.push_str(trimmed);
+        }
+        if let Some(delta) = parse_sse_line(trimmed) {
+            reasoning_len += delta.reasoning.len();
             text.push_str(&delta.content);
             let finished = delta.done;
             on_delta(&delta);
@@ -221,7 +280,24 @@ pub fn stream_chat(
             }
         }
     }
+    if text.is_empty() && reasoning_len == 0 && !cancelled() {
+        if let Some(message) = extract_error_message(&non_sse) {
+            return Err(format!("模型服务返回错误：{message}"));
+        }
+        if !non_sse.trim().is_empty() {
+            return Err(format!("模型服务返回了无法识别的内容：{}", non_sse.chars().take(300).collect::<String>()));
+        }
+    }
     Ok(text)
+}
+
+/// llama-server / 部分网关在流里用 `error: {...}` 或 `data: {"error":...}` 报错。
+pub fn sse_error(line: &str) -> Option<String> {
+    let data = line.strip_prefix("error:").or_else(|| line.strip_prefix("data:"))?.trim();
+    if !data.starts_with('{') { return None; }
+    let value: Value = serde_json::from_str(data).ok()?;
+    if value.get("error").is_none() { return None; }
+    extract_error_message(data).or_else(|| Some(value["error"].to_string()))
 }
 
 /// 调用 `/embeddings`，返回与输入同序的向量（已做 L2 归一化）。
@@ -231,7 +307,7 @@ pub fn embeddings(endpoint: &Endpoint, inputs: &[String]) -> Result<Vec<Vec<f32>
         return Ok(Vec::new());
     }
     let response = authorized(
-        client(Duration::from_secs(10 * 60))?
+        client_for(endpoint, Duration::from_secs(10 * 60))?
             .post(endpoint.url("embeddings"))
             .json(&json!({ "model": if endpoint.model.is_empty() { "embedding" } else { endpoint.model.as_str() }, "input": inputs })),
         endpoint,
@@ -239,7 +315,7 @@ pub fn embeddings(endpoint: &Endpoint, inputs: &[String]) -> Result<Vec<Vec<f32>
     .send()
     .map_err(|error| format!("连接嵌入服务失败：{error}"))?;
     if !response.status().is_success() {
-        return Err(error_body(response));
+        return Err(error_body(response, endpoint));
     }
     let value: Value = response.json().map_err(|error| format!("嵌入结果不是 JSON：{error}"))?;
     parse_embeddings(&value, inputs.len())
@@ -339,5 +415,27 @@ mod tests {
         assert!((out[1][1] - 1.0).abs() < 1e-6);
         assert!(parse_embeddings(&value, 3).is_err());
         assert!((cosine(&out[0], &out[0]) - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn local_urls_bypass_proxy() {
+        assert!(is_local_url("http://127.0.0.1:8666/v1"));
+        assert!(is_local_url("http://localhost:8080/v1"));
+        assert!(is_local_url("http://192.168.1.20:8666/v1"));
+        assert!(is_local_url("http://[::1]:8666/v1"));
+        assert!(!is_local_url("https://api-inference.modelscope.cn/v1"));
+        assert!(!is_local_url("https://api.deepseek.com/v1"));
+    }
+
+    #[test]
+    fn errors_are_explained() {
+        let ep = Endpoint { base_url: "https://x.org/v1".into(), model: "m".into(), ..Default::default() };
+        let m = explain_status(401, r#"{"error":{"message":"bad key"}}"#, &ep);
+        assert!(m.contains("401") && m.contains("bad key") && m.contains("API Key"));
+        assert!(explain_status(404, "", &ep).contains("「m」"));
+        assert_eq!(extract_error_message(r#"{"error":"boom"}"#).as_deref(), Some("boom"));
+        assert_eq!(sse_error(r#"error: {"error":{"message":"ctx too long"}}"#).as_deref(), Some("ctx too long"));
+        assert_eq!(sse_error(r#"data: {"error":{"code":500,"message":"oops"}}"#).as_deref(), Some("oops"));
+        assert!(sse_error(r#"data: {"choices":[{"delta":{"content":"hi"}}]}"#).is_none());
     }
 }

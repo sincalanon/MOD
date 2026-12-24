@@ -10,6 +10,7 @@
     { name: "阿里通义（百炼）", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", models: ["qwen-plus", "qwen-max"], site: "https://bailian.console.aliyun.com/" },
     { name: "Kimi（月之暗面）", baseUrl: "https://api.moonshot.cn/v1", models: [], site: "https://platform.moonshot.cn/console/api-keys" },
     { name: "智谱 GLM", baseUrl: "https://open.bigmodel.cn/api/paas/v4", models: [], site: "https://open.bigmodel.cn/usercenter/apikeys" },
+    { name: "魔搭 ModelScope", baseUrl: "https://api-inference.modelscope.cn/v1", models: [], site: "https://modelscope.cn/my/myaccesstoken" },
     { name: "硅基流动", baseUrl: "https://api.siliconflow.cn/v1", models: [], site: "https://cloud.siliconflow.cn/account/ak" },
     { name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", models: [], site: "https://openrouter.ai/keys" },
     { name: "OpenAI", baseUrl: "https://api.openai.com/v1", models: [], site: "https://platform.openai.com/api-keys" },
@@ -41,7 +42,16 @@
       <label>API 地址（OpenAI 兼容，通常以 /v1 结尾）<input class="input mod-no-i18n" id="pa-url" value="${esc(p.baseUrl)}"></label>
       <label>API Key ${preset?.site ? `<a class="text-link tiny" href="${esc(preset.site)}" target="_blank" rel="noopener noreferrer">去获取 ↗</a>` : ""}<input class="input mod-no-i18n" id="pa-key" type="password" value="${esc(p.apiKey)}" autocomplete="off"></label>
       <label>模型<div class="input-with-button"><input class="input mod-no-i18n" id="pa-model" list="pa-models" value="${esc(p.model)}"><button class="button secondary" type="button" id="pa-fetch">获取列表</button></div><datalist id="pa-models">${(p.models || []).map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>
-      <div class="mod-row end"><button class="button primary" type="button" id="pa-save">保存</button></div>`);
+      <p class="muted tiny" id="pa-test-result" aria-live="polite"></p>
+      <div class="mod-row end"><button class="button secondary" type="button" id="pa-test">测试对话</button><button class="button primary" type="button" id="pa-save">保存</button></div>`);
+    m.el.querySelector("#pa-test").onclick = async () => {
+      const out = m.el.querySelector("#pa-test-result");
+      out.textContent = "正在发送一条测试消息…";
+      try {
+        const r = await invoke("api_test", { baseUrl: m.el.querySelector("#pa-url").value.trim(), apiKey: m.el.querySelector("#pa-key").value.trim(), model: m.el.querySelector("#pa-model").value.trim() });
+        out.textContent = `✔ 连接正常：${String(r).slice(0, 120)}`;
+      } catch (e) { out.textContent = `✘ ${MOD.err(e)}`; }
+    };
     m.el.querySelector("#pa-fetch").onclick = async () => {
       try {
         const models = await invoke("api_models", { baseUrl: m.el.querySelector("#pa-url").value.trim(), apiKey: m.el.querySelector("#pa-key").value.trim() });

@@ -234,7 +234,8 @@ pub fn normalize_url(url: &str) -> Result<String, String> {
 }
 
 fn client(timeout: u64) -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(timeout)).user_agent(concat!("MOD/", env!("CARGO_PKG_VERSION"))).build().map_err(|e| e.to_string())
+    // ComfyUI / WebUI 一般在本机或局域网：绕过系统代理，否则开着 Clash 等系统代理时连不上 127.0.0.1
+    reqwest::blocking::Client::builder().no_proxy().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(timeout)).user_agent(concat!("MOD/", env!("CARGO_PKG_VERSION"))).build().map_err(|e| e.to_string())
 }
 
 /// 测试 ComfyUI 连接，返回显卡/版本概要。
