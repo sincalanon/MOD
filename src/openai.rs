@@ -104,7 +104,19 @@ fn connect_error(endpoint: &Endpoint, error: reqwest::Error) -> String {
         if error.is_timeout() { return format!("本机模型服务 {} 响应超时（{error}）", endpoint.base_url); }
     }
     if error.is_timeout() { return format!("连接 {} 超时，请检查网络（{error}）", endpoint.base_url); }
-    format!("连接 {} 失败：{error}", endpoint.base_url)
+    format!("连接 {} 失败：{}", endpoint.base_url, error_chain(&error))
+}
+
+/// reqwest 的顶层错误只有一句 “error sending request”，真正原因（证书、代理、DNS）在 source 链里。
+pub fn error_chain(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let line = cause.to_string();
+        if !text.contains(&line) { text.push_str(" → "); text.push_str(&line); }
+        source = cause.source();
+    }
+    text
 }
 
 fn authorized(
@@ -415,6 +427,16 @@ mod tests {
         assert!((out[1][1] - 1.0).abs() < 1e-6);
         assert!(parse_embeddings(&value, 3).is_err());
         assert!((cosine(&out[0], &out[0]) - 1.0).abs() < 1e-5);
+    }
+
+    /// 真实联网测试：`MOD_LIVE_API=1 cargo test --lib live_api -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn live_api_modelscope() {
+        let ep = Endpoint { base_url: "https://api-inference.modelscope.cn/v1".into(), model: "Qwen/Qwen3.8-Flash-Next".into(), ..Default::default() };
+        let r = chat(&ep, &json!([{"role":"user","content":"say hi"}]), None, None);
+        println!("{r:?}");
+        assert!(r.is_ok());
     }
 
     #[test]
